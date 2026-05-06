@@ -93,3 +93,17 @@ def test_direct_allreduce_not_supported():
     algo = get_algorithm("direct")
     with pytest.raises(NotImplementedError, match="Direct AllReduce"):
         algo.allreduce_data(1024, 4)
+
+def test_total_ring_data_backward_compatible():
+    """验证 total_ring_data 保持向后兼容"""
+    from inference_serving.power_model import total_ring_data
+    # 默认行为不变
+    assert total_ring_data(1024, 4, "allreduce") == 1536
+    assert total_ring_data(1024, 4, "alltoall") == 768
+
+def test_total_ring_data_with_algorithm_param():
+    """验证 total_ring_data 支持 algorithm 参数"""
+    from inference_serving.power_model import total_ring_data
+    # 使用 tree 算法
+    result = total_ring_data(1024, 4, "allreduce", algorithm="tree")
+    assert result == 1024  # 2*log2(4)*256 = 1024

@@ -183,17 +183,27 @@ class PowerModel:
     # ------------------- Helper Functions ------------------ #
 
 # Compute total data movement (bytes, bits) for ring-based collectives.
-def total_ring_data(L_bytes: float, N: int, collective: str = "allreduce"):
-    S = L_bytes / N  # local tensor per GPU
+def total_ring_data(L_bytes: float, N: int, collective: str = "allreduce", algorithm: str = "ring"):
+    """计算集合通信总数据量
+
+    Args:
+        L_bytes: 总数据量（字节）
+        N: NPU 数量
+        collective: 集合类型（allreduce/alltoall）
+        algorithm: 通信算法（ring/tree/hierarchical/direct）
+    Returns:
+        总通信量（字节）
+    """
+    from .collective_algorithms import get_algorithm
+
+    algo = get_algorithm(algorithm)
 
     if collective.lower() == "allreduce":
-        total_bytes = 2 * (N - 1) * S
+        return algo.allreduce_data(L_bytes, N)
     elif collective.lower() == "alltoall":
-        total_bytes = (N - 1) * S
+        return algo.alltoall_data(L_bytes, N)
     else:
         raise ValueError("Collective must be 'allreduce' or 'alltoall'")
-
-    return total_bytes
 
 # String mapping for component printing
 DEVICE_STR = {"base_node": "Base Node",
