@@ -1,6 +1,7 @@
 {
     "num_nodes": 1,
     "collective_algorithm": "ring",
+    "overlap_strategy": "fine_grained",
     "link_bw": 112,
     "link_latency": 0,
     "nodes": [   
