@@ -48,6 +48,12 @@ def build_cluster_config(astra_sim, cluster_config_path, enable_local_offloading
     link_bw = cluster_config["link_bw"]
     link_latency = cluster_config["link_latency"]
 
+    # 解析集合通信算法配置
+    collective_algorithm = cluster_config.get("collective_algorithm", "ring")
+    valid_algorithms = ["ring", "tree", "hierarchical", "direct"]
+    if collective_algorithm not in valid_algorithms:
+        raise ValueError(f"Invalid collective_algorithm '{collective_algorithm}'. Must be one of: {valid_algorithms}")
+
     # Memory required keys
     mem_required_keys = ["mem_size", "mem_bw", "mem_latency"]
 
@@ -382,6 +388,7 @@ def build_cluster_config(astra_sim, cluster_config_path, enable_local_offloading
 
     cluster = {
         "num_nodes": num_nodes,
+        "collective_algorithm": collective_algorithm,
         "num_instances": total_num_instances,
         "instances": total_instances,
         "inst2node_mapping": inst2node_mapping,
