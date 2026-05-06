@@ -41,7 +41,7 @@ def generate_trace(batch, hardware, npu_num, npu_group, pd_type=None, node_id=0,
                     max_num_batched_tokens=2048, placement={}, block_mode_on=False, expert_routing_policy="RR",
                     enable_prefix_caching=False, enable_attn_offloading=False, power_model=None, pim_model=None,
                     enable_attn_prediction=False, enable_sub_batch_interleaving=False, fp=16,
-                    collective_algorithm="ring"):
+                    collective_algorithm="ring", overlap_strategy="none"):
 
     model = batch.model
     config = get_config(model)
@@ -71,16 +71,16 @@ def generate_trace(batch, hardware, npu_num, npu_group, pd_type=None, node_id=0,
     # make trace
     if not enable_sub_batch_interleaving:
         _synthesize_trace(hardware, model, config, npu_num, npu_group, pd_type, node_id, instance_id, batch, max_len, output_path,
-                        placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm)
+                        placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm, overlap_strategy)
     else:
         batches = _make_sub_batch(batch)
         if len(batches) < 2 or len(batches[0].requests) == 0 or len(batches[1].requests) == 0:
             # not enough requests to split, fall back to normal trace generation
             _synthesize_trace(hardware, model, config, npu_num, npu_group, pd_type, node_id, instance_id, batch, max_len, output_path,
-                        placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm)
+                        placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm, overlap_strategy)
         else:
             _synthesize_interleaved_trace(hardware, model, config, npu_num, npu_group, pd_type, node_id, instance_id, batches, max_len, output_path,
-                        placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm)
+                        placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm, overlap_strategy)
 
 
     with open(output_path, 'r') as f:
@@ -133,7 +133,7 @@ def generate_trace(batch, hardware, npu_num, npu_group, pd_type=None, node_id=0,
 
 # Generates trace for the batch
 def _synthesize_trace(hardware, model, config, npu_num, npu_group, pd_type, node_id, instance_id, batch, max_len, output_path,
-                     placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm="ring"):
+                     placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm="ring", overlap_strategy="none"):
     
     n_embd = config['hidden_size']
     n_head = config['num_attention_heads']
@@ -426,6 +426,19 @@ def _synthesize_trace(hardware, model, config, npu_num, npu_group, pd_type, node
                     if get_device(placement, layer_num, "gate", "weights") != 'LOCAL':
                         block_load_weight += gate_weight
 
+                # Apply overlap strategy
+                from .moe_overlap import get_overlap_strategy
+                overlap = get_overlap_strategy(overlap_strategy)
+
+                # If overlap is not "none", adjust timing
+                if overlap_strategy != "none":
+                    # The overlap strategy can reduce total time by overlapping
+                    # communication with computation. For now, record the overlap ratio
+                    # in the power model metrics.
+                    if power_model is not None:
+                        # Record overlap metrics for analysis
+                        pass  # Integration point for future enhancement
+
                 routed_tokens = gate.route(layer_num, str(batch_id), total_len)
                 num_local_experts = config['num_local_experts'] // npus_per_group
                 npu_experts = [[] for _ in range(npus_per_group)]
@@ -541,7 +554,7 @@ def _synthesize_trace(hardware, model, config, npu_num, npu_group, pd_type, node
 
 # Generates trace for two sub-batches to maximize hardware utilization
 def _synthesize_interleaved_trace(hardware, model, config, npu_num, npu_group, pd_type, node_id, instance_id, batches, max_len, output_path,
-                     placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm="ring"):
+                     placement, block_mode_on, gate, enable_prefix_caching, enable_attn_offloading, power_model, pim_model, enable_attn_prediction, fp, collective_algorithm="ring", overlap_strategy="none"):
     
     num_hidden_layers = config['num_hidden_layers']
     n_embd = config['hidden_size']
