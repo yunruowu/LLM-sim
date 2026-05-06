@@ -49,3 +49,47 @@ def test_tree_alltoall_not_supported():
     algo = get_algorithm("tree")
     with pytest.raises(NotImplementedError, match="Tree AllToAll"):
         algo.alltoall_data(1024, 4)
+
+def test_hierarchical_allreduce_data_volume():
+    """验证 Hierarchical AllReduce 通信量
+
+    节点内 Ring + 节点间 Tree
+    N=8, nodes=2, npus_per_node=4:
+    - 节点内: 2*(4-1)*S = 6S per node
+    - 节点间: 2*log2(2)*S = 2S
+    - 总计: 6S + 2S = 8S
+    """
+    algo = get_algorithm("hierarchical")
+    # L=8192, N=8 -> S=1024
+    result = algo.allreduce_data(8192, 8, num_nodes=2)
+    # intra_node: 2*(4-1)*1024 = 6144
+    # inter_node: 2*log2(2)*1024 = 2048
+    # total = 8192
+    assert result == 8192
+
+def test_hierarchical_single_node_equals_ring():
+    """验证单节点时 Hierarchical 退化为 Ring"""
+    hier_algo = get_algorithm("hierarchical")
+    ring_algo = get_algorithm("ring")
+    result_hier = hier_algo.allreduce_data(1024, 4, num_nodes=1)
+    result_ring = ring_algo.allreduce_data(1024, 4)
+    assert result_hier == result_ring
+
+def test_hierarchical_alltoall_not_supported():
+    """验证 Hierarchical 算法不支持 AllToAll"""
+    algo = get_algorithm("hierarchical")
+    with pytest.raises(NotImplementedError, match="Hierarchical AllToAll"):
+        algo.alltoall_data(1024, 4)
+
+def test_direct_alltoall_data_volume():
+    """验证 Direct AllToAll 通信量 = (N-1)*S（与 Ring 相同的数据量）"""
+    algo = get_algorithm("direct")
+    # L=1024, N=4 -> S=256 -> total = 3*256 = 768
+    result = algo.alltoall_data(1024, 4)
+    assert result == 768
+
+def test_direct_allreduce_not_supported():
+    """验证 Direct 算法不支持 AllReduce"""
+    algo = get_algorithm("direct")
+    with pytest.raises(NotImplementedError, match="Direct AllReduce"):
+        algo.allreduce_data(1024, 4)
