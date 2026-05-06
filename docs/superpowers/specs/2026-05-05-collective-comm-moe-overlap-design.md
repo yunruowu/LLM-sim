@@ -110,8 +110,10 @@ How do collective communication algorithms and MoE communication-computation ove
 
 5. **Direct AllToAll**
    - New implementation
-   - Communication volume: `(N-1) * S`, but lower latency
-   - Suitable for fully-connected topologies
+   - Communication volume: `(N-1) * S` (same total data as Ring)
+   - Latency: `S / bandwidth` (single hop) vs Ring's `(N-1) * S / bandwidth`
+   - Requires full crossbar connectivity between all NPUs
+   - Suitable for NVLink/NVSwitch topologies where all-to-all bandwidth is uniform
 
 **Extension Points**:
 
@@ -152,9 +154,11 @@ In MoE inference, ALLTOALL communication (expert routing) and expert computation
    - Requires modifying scheduling strategy
 
 3. **Predictive Overlap**
-   - Predict expert computation time based on historical data
-   - Start communication early to maximize overlap window
-   - Requires adding prediction model
+   - Profile per-expert computation time for different token counts offline
+   - Build a lookup table: `(expert_id, token_count) → computation_time`
+   - At runtime, predict expert computation time from the lookup table
+   - Start ALLTOALL communication earlier if predicted computation time exceeds communication time
+   - Requires adding profile data to performance model directory
 
 **Implementation Points**:
 
