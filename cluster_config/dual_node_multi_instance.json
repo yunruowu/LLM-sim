@@ -1,5 +1,6 @@
 {
     "num_nodes": 2,
+    "collective_algorithm": "hierarchical",
     "link_bw": 112,
     "link_latency": 0,
     "nodes": [   
