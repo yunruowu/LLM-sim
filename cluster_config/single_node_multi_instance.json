@@ -1,5 +1,6 @@
 {
     "num_nodes": 1,
+    "collective_algorithm": "ring",
     "link_bw": 112,
     "link_latency": 0,
     "nodes": [   
