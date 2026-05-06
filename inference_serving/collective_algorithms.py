@@ -60,9 +60,29 @@ class RingAlgorithm(CollectiveAlgorithm):
         return (N - 1) * S
 
 
+class TreeAlgorithm(CollectiveAlgorithm):
+    """Tree AllReduce 算法
+
+    通信量: 2 * log2(N) * S
+    适用于小消息、高延迟网络场景
+    """
+
+    @property
+    def name(self) -> str:
+        return "tree"
+
+    def allreduce_data(self, L_bytes: float, N: int) -> float:
+        S = L_bytes / N
+        return 2 * math.log2(N) * S
+
+    def alltoall_data(self, L_bytes: float, N: int) -> float:
+        raise NotImplementedError("Tree AllToAll is not supported. Use Ring or Direct for AllToAll.")
+
+
 # 算法注册表
 _ALGORITHM_REGISTRY: dict[str, CollectiveAlgorithm] = {
     "ring": RingAlgorithm(),
+    "tree": TreeAlgorithm(),
 }
 
 
